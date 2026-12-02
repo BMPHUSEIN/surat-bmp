@@ -333,6 +333,26 @@ input[type=checkbox]{accent-color:#2563eb}
   .tw tbody tr,.hist tbody tr{border-radius:16px;box-shadow:0 6px 18px rgba(15,35,70,.05)}
   .tw tfoot tr{background:#eaf1ff}
 }
+
+/* ===== layar login ===== */
+.login{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:20px;overflow:auto;
+  background:radial-gradient(800px 480px at 85% -10%,rgba(56,189,248,.28),transparent 60%),radial-gradient(700px 420px at -10% 110%,rgba(245,165,36,.22),transparent 60%),linear-gradient(160deg,#0b1f3f,#16397a)}
+.login[hidden]{display:none}
+.lbox{width:min(400px,100%);background:#fff;border-radius:24px;padding:30px 26px 26px;box-shadow:0 30px 80px rgba(0,0,0,.35);text-align:center}
+.lbox img{width:88px;height:88px;border-radius:22px;box-shadow:0 10px 24px rgba(11,31,63,.3)}
+.lbox h1{margin:14px 0 2px;font-size:24px;font-weight:800;color:#0b1f3f}
+.lbox p{margin:0 0 20px;color:var(--mut);font-size:14px}
+.lbox form{display:grid;gap:14px;text-align:left}
+.lbox label{color:#475569}
+.pw{position:relative}
+.pw input{padding-right:64px!important}
+.pw button{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:#eef2f8;border-radius:8px;min-height:34px;padding:0 10px;font-size:12px;font-weight:700;color:#334155;cursor:pointer}
+.lbox .btn{width:100%;min-height:48px;font-size:16px}
+.lerr{margin:0;color:var(--red);font-size:13px;font-weight:700;text-align:center}
+.lerr:empty{display:none}
+.lbox .chk{font-size:14px;color:#334155}
+.akun{margin-top:6px;font-size:12px;color:#c7d5ee;padding:0 10px;overflow-wrap:anywhere}
+.akun b{color:#fff}
 </style>
 </head>
 <body>
@@ -352,6 +372,7 @@ input[type=checkbox]{accent-color:#2563eb}
     </nav>
     <button class="btn s" id="bInstall" type="button" hidden style="margin-top:auto">⬇ Install aplikasi</button>
     <div class="foot" id="who">Memuat…</div>
+    <div class="akun" id="akunNama"></div>
   </aside>
 
   <div class="appbar"><img src="icon-192.png" alt=""><div><b>Surat BMP</b><small>Seksi BMP · Lanud Husein S</small></div></div>
@@ -494,6 +515,10 @@ input[type=checkbox]{accent-color:#2563eb}
     <section class="view" id="v-set">
       <div class="top"><div><h1>Pengaturan</h1><p>Template dan penyimpanan yang dipakai aplikasi.</p></div></div>
       <div class="card">
+        <h2 class="ttl">Akun</h2>
+        <div class="set"><div class="it"><span>Masuk sebagai</span><b id="akunSet">–</b><button class="btn s" id="lKeluar" type="button">Keluar</button></div></div>
+      </div>
+      <div class="card">
         <h2 class="ttl">Berkas yang terhubung</h2>
         <div class="set" id="info"><div class="it"><span>Memuat…</span></div></div>
       </div>
@@ -501,6 +526,20 @@ input[type=checkbox]{accent-color:#2563eb}
       
     </section>
   </main>
+</div>
+<div class="login" id="login">
+  <div class="lbox">
+    <img src="icon-192.png" alt="Lambang BMP">
+    <h1>Surat BMP</h1>
+    <p>BMP Lanud Husein Sastranegara · silakan masuk</p>
+    <form id="lForm" autocomplete="on">
+      <label>Username<input id="lUser" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+      <label>Password<span class="pw"><input id="lPass" name="password" type="password" autocomplete="current-password" required><button type="button" id="lShow">Lihat</button></span></label>
+      <label class="chk"><input type="checkbox" id="lIngat" checked> Ingat saya di perangkat ini</label>
+      <p class="lerr" id="lErr" role="alert"></p>
+      <button class="btn p" id="lBtn" type="submit">Masuk</button>
+    </form>
+  </div>
 </div>
 <div class="toast" id="toast" role="status"></div>
 
@@ -1310,6 +1349,55 @@ $('bInstall').addEventListener('click', async () => {
   promptInstall.prompt(); await promptInstall.userChoice; promptInstall = null; $('bInstall').hidden = true;
 });
 
+})();
+</script>
+
+<script>
+// ===== Login: username & password dicek lewat hash SHA-256 (password tidak tersimpan apa adanya) =====
+(function () {
+  'use strict';
+  const AKUN = ["b4ea55a941f41d350702ad83d03dcd724ba9ff7288066c8395022480be8928f5", "b6c5f6c4b6a98df6973bed3e830edf2548c2dd5956639804a066815258cc6989", "e597771719f21819591ecdc73c53f1ef5816242e9e504aaa96732ffb7a022350", "c8c2ba60f1bcda3c3283541570ce3b740a56b3f1669677e8f9f45b0adac4d657"]; // sha256('surat-bmp|' + username kecil + '|' + password)
+  const KEY = 'surat-bmp-masuk';
+  function sha256(str) {
+    const K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+    const b = Array.from(new TextEncoder().encode(str)), l = b.length * 8;
+    b.push(0x80); while (b.length % 64 !== 56) b.push(0);
+    for (let i = 7; i >= 0; i--) b.push(i > 3 ? 0 : (l >>> (i * 8)) & 255);
+    let h = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+    const r = (x, n) => (x >>> n) | (x << (32 - n)), w = new Array(64);
+    for (let o = 0; o < b.length; o += 64) {
+      for (let i = 0; i < 16; i++) w[i] = (b[o+i*4] << 24) | (b[o+i*4+1] << 16) | (b[o+i*4+2] << 8) | b[o+i*4+3];
+      for (let i = 16; i < 64; i++) { const s0 = r(w[i-15],7) ^ r(w[i-15],18) ^ (w[i-15] >>> 3), s1 = r(w[i-2],17) ^ r(w[i-2],19) ^ (w[i-2] >>> 10); w[i] = (w[i-16] + s0 + w[i-7] + s1) | 0; }
+      let [a, bb, c, d, e, f, g, hh] = h;
+      for (let i = 0; i < 64; i++) {
+        const t1 = (hh + (r(e,6) ^ r(e,11) ^ r(e,25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) | 0;
+        const t2 = ((r(a,2) ^ r(a,13) ^ r(a,22)) + ((a & bb) ^ (a & c) ^ (bb & c))) | 0;
+        hh = g; g = f; f = e; e = (d + t1) | 0; d = c; c = bb; bb = a; a = (t1 + t2) | 0;
+      }
+      h = h.map((v, i) => (v + [a, bb, c, d, e, f, g, hh][i]) | 0);
+    }
+    return h.map(v => (v >>> 0).toString(16).padStart(8, '0')).join('');
+  }
+  const $ = id => document.getElementById(id);
+  const baca = () => { try { return JSON.parse(localStorage.getItem(KEY) || sessionStorage.getItem(KEY)); } catch (e) { return null; } };
+  function tampilNama(nama) {
+    $('akunNama').innerHTML = ''; const t = document.createTextNode('Masuk sebagai '), b = document.createElement('b'); b.textContent = nama;
+    $('akunNama').append(t, b); $('akunSet').textContent = nama;
+  }
+  function masuk(nama) { $('login').hidden = true; tampilNama(nama); }
+  const sesi = baca();
+  if (sesi && AKUN.indexOf(sesi.h) !== -1) masuk(sesi.u);
+  else { $('login').hidden = false; setTimeout(() => $('lUser').focus(), 50); }
+  $('lShow').addEventListener('click', () => { const p = $('lPass'); p.type = p.type === 'password' ? 'text' : 'password'; $('lShow').textContent = p.type === 'password' ? 'Lihat' : 'Tutup'; });
+  $('lForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const u = $('lUser').value.trim(), p = $('lPass').value, h = sha256('surat-bmp|' + u.toLowerCase() + '|' + p);
+    if (AKUN.indexOf(h) === -1) { $('lErr').textContent = 'Username atau password salah.'; $('lPass').value = ''; $('lPass').focus(); return; }
+    const data = JSON.stringify({ u: u, h: h });
+    try { localStorage.removeItem(KEY); sessionStorage.removeItem(KEY); ($('lIngat').checked ? localStorage : sessionStorage).setItem(KEY, data); } catch (err) {}
+    $('lErr').textContent = ''; $('lPass').value = ''; masuk(u);
+  });
+  $('lKeluar').addEventListener('click', () => { try { localStorage.removeItem(KEY); sessionStorage.removeItem(KEY); } catch (e) {} location.reload(); });
 })();
 </script>
 </body>

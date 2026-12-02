@@ -177,10 +177,10 @@ input.num{text-align:right;font-variant-numeric:tabular-nums}
   <div class="gbox">
     <div class="logo"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5c3 4 6 7.2 6 11a6 6 0 0 1-12 0c0-3.8 3-7 6-11z"/><path d="M9.5 14.5a2.5 2.5 0 0 0 2.5 2.5"/></svg></div>
     <h1>Surat Avtur</h1>
-    <p>Seksi BMP · Lanud Husein Sastranegara. Masukkan PIN untuk melanjutkan.</p>
+    <p>Seksi BMP · Lanud Husein Sastranegara. Tempel URL API sekali saja.</p>
     <form id="gForm" autocomplete="off">
       <label id="gUrlBox" hidden>URL API (Apps Script, berakhiran /exec)<input id="gUrl" type="url" placeholder="https://script.google.com/macros/s/…/exec"></label>
-      <label>PIN<input id="gPin" type="password" inputmode="numeric" autocomplete="current-password" required></label>
+      <label hidden>PIN<input id="gPin" type="password"></label>
       <p class="gerr" id="gErr" role="alert"></p>
       <button class="btn p" id="gBtn" type="submit">Masuk</button>
       <button class="lnk" id="gUrlTgl" type="button">Ubah URL API</button>

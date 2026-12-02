@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "Surat Avtur · BMP",
+  "short_name": "Surat BMP",
+  "description": "Pembuatan Surat Pengajuan BBM/Avtur dan lampiran Rencana Kebutuhan - Seksi BMP",
+  "lang": "id",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0a1f40",
+  "theme_color": "#0f2a52",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

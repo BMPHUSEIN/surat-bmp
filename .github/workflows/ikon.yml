@@ -1,0 +1,58 @@
+name: Buat ikon PNG
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - icon.svg
+      - .github/workflows/ikon.yml
+
+permissions:
+  contents: write
+  pages: write
+
+jobs:
+  ikon:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pasang pengubah gambar
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq librsvg2-bin
+
+      - name: Buat ikon PNG dari icon.svg
+        run: |
+          rsvg-convert -w 512 -h 512 icon.svg -o icon-512.png
+          rsvg-convert -w 192 -h 192 icon.svg -o icon-192.png
+          rsvg-convert -w 180 -h 180 -b '#0a1f40' icon.svg -o apple-touch-icon.png
+
+      - name: Pasang ikon ke aplikasi
+        run: |
+          python3 - <<'PY'
+          import json, re
+          m = json.load(open('manifest.webmanifest', encoding='utf-8'))
+          m['icons'] = [
+              {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+              {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+              {"src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"},
+          ]
+          open('manifest.webmanifest', 'w', encoding='utf-8').write(json.dumps(m, indent=2, ensure_ascii=False) + '\n')
+          s = open('index.html', encoding='utf-8').read()
+          s = re.sub(r'<link rel="apple-touch-icon"[^>]*>', '<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">', s)
+          if 'href="icon-192.png"' not in s:
+              s = s.replace('<link rel="icon" type="image/svg+xml" href="icon.svg">',
+                            '<link rel="icon" type="image/svg+xml" href="icon.svg">\n<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">')
+          open('index.html', 'w', encoding='utf-8').write(s)
+          PY
+
+      - name: Simpan ke repo
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add icon-512.png icon-192.png apple-touch-icon.png manifest.webmanifest index.html
+          git diff --cached --quiet && echo "Tidak ada perubahan" || (git commit -m "Ikon PNG untuk iPhone dan Android" && git push)
+
+      - name: Perbarui GitHub Pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/${{ github.repository }}/pages/builds" || true

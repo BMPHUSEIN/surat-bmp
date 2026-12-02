@@ -351,6 +351,8 @@ input[type=checkbox]{accent-color:#2563eb}
 .lerr{margin:0;color:var(--red);font-size:13px;font-weight:700;text-align:center}
 .lerr:empty{display:none}
 .lbox .chk{font-size:14px;color:#334155}
+.gp{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.gpMsg{margin:10px 0 0;font-size:13px;font-weight:700}.gpMsg:empty{display:none}.gpMsg.ok{color:#059669}.gpMsg.e{color:var(--red)}
 .akun{margin-top:6px;font-size:12px;color:#c7d5ee;padding:0 10px;overflow-wrap:anywhere}
 .akun b{color:#fff}
 </style>
@@ -516,7 +518,16 @@ input[type=checkbox]{accent-color:#2563eb}
       <div class="top"><div><h1>Pengaturan</h1><p>Template dan penyimpanan yang dipakai aplikasi.</p></div></div>
       <div class="card">
         <h2 class="ttl">Akun</h2>
-        <div class="set"><div class="it"><span>Masuk sebagai</span><b id="akunSet">–</b><button class="btn s" id="lKeluar" type="button">Keluar</button></div></div>
+        <div class="set"><div class="it"><span>Masuk sebagai</span><b id="akunSet">–</b><div class="row" style="margin-top:6px"><button class="btn s" id="gpBuka" type="button">Ganti password</button><button class="btn s" id="lKeluar" type="button">Keluar</button></div></div></div>
+        <form id="gpForm" class="gp" hidden autocomplete="off">
+          <div class="f">
+            <label class="full">Password lama<input id="gpLama" type="password" autocomplete="current-password" required></label>
+            <label>Password baru<input id="gpBaru" type="password" autocomplete="new-password" minlength="6" required></label>
+            <label>Ulangi password baru<input id="gpUlang" type="password" autocomplete="new-password" minlength="6" required></label>
+          </div>
+          <p class="gpMsg" id="gpMsg" role="status"></p>
+          <div class="row"><button class="btn p" id="gpSimpan" type="submit">Simpan password baru</button><button class="btn" id="gpBatal" type="button">Batal</button></div>
+        </form>
       </div>
       <div class="card">
         <h2 class="ttl">Berkas yang terhubung</h2>
@@ -1353,11 +1364,16 @@ $('bInstall').addEventListener('click', async () => {
 </script>
 
 <script>
-// ===== Login: username & password dicek lewat hash SHA-256 (password tidak tersimpan apa adanya) =====
+// ===== Login & ganti password =====
+// Password dicek lewat sidik jari SHA-256 (password tidak pernah dikirim/disimpan apa adanya).
+// Bila AUTH_URL diisi, password disimpan di server Apps Script milik bmphusein sehingga
+// ganti password berlaku di semua perangkat. Bila server tak terjangkau, perangkat yang
+// pernah masuk tetap bisa membuka aplikasi.
 (function () {
   'use strict';
-  const AKUN = ["b4ea55a941f41d350702ad83d03dcd724ba9ff7288066c8395022480be8928f5", "b6c5f6c4b6a98df6973bed3e830edf2548c2dd5956639804a066815258cc6989", "e597771719f21819591ecdc73c53f1ef5816242e9e504aaa96732ffb7a022350", "c8c2ba60f1bcda3c3283541570ce3b740a56b3f1669677e8f9f45b0adac4d657"]; // sha256('surat-bmp|' + username kecil + '|' + password)
-  const KEY = 'surat-bmp-masuk';
+  const AUTH_URL = 'https://script.google.com/macros/s/AKfycbylqOeTh_Jl9kJta9bt9Y4OfZLv-t5eOZtHq249qEo4gzuZQ5-2Hb-zSaM360zP8KRr/exec';
+  const AKUN = ["b4ea55a941f41d350702ad83d03dcd724ba9ff7288066c8395022480be8928f5", "b6c5f6c4b6a98df6973bed3e830edf2548c2dd5956639804a066815258cc6989", "e597771719f21819591ecdc73c53f1ef5816242e9e504aaa96732ffb7a022350", "c8c2ba60f1bcda3c3283541570ce3b740a56b3f1669677e8f9f45b0adac4d657"]; // password awal
+  const KEY = 'surat-bmp-masuk', KENAL = 'surat-bmp-kenal-';
   function sha256(str) {
     const K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
     const b = Array.from(new TextEncoder().encode(str)), l = b.length * 8;
@@ -1379,25 +1395,88 @@ $('bInstall').addEventListener('click', async () => {
     return h.map(v => (v >>> 0).toString(16).padStart(8, '0')).join('');
   }
   const $ = id => document.getElementById(id);
+  const ls = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
   const baca = () => { try { return JSON.parse(localStorage.getItem(KEY) || sessionStorage.getItem(KEY)); } catch (e) { return null; } };
+  const hashOf = (u, p) => sha256('surat-bmp|' + u.toLowerCase() + '|' + p);
+  const adaServer = /^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/.test(AUTH_URL);
+
+  // panggil server lewat JSONP (tanpa masalah CORS)
+  let n = 0;
+  function api(aksi, q) {
+    return new Promise((ok, no) => {
+      if (!adaServer) { no(Object.assign(new Error('Server password belum diatur.'), { jaringan: true })); return; }
+      const cb = '__bmpAuth' + (++n) + '_' + Date.now(), sc = document.createElement('script');
+      const t = setTimeout(() => { selesai(); no(Object.assign(new Error('Server tidak menjawab.'), { jaringan: true })); }, 12000);
+      function selesai() { clearTimeout(t); delete window[cb]; sc.remove(); }
+      window[cb] = r => { selesai(); r && r.ok ? ok(r.data) : no(new Error(r && r.error || 'Gagal.')); };
+      sc.onerror = () => { selesai(); no(Object.assign(new Error('Tidak bisa terhubung ke server.'), { jaringan: true })); };
+      const p = new URLSearchParams(Object.assign({ aksi, callback: cb, t: Date.now() }, q));
+      sc.src = AUTH_URL + '?' + p.toString();
+      document.head.appendChild(sc);
+    });
+  }
+  // cek tanpa server: hash yang terakhir terbukti benar di perangkat ini, atau password awal
+  function cekLokal(u, h) { const k = ls.get(KENAL + u.toLowerCase()); return k ? k === h : AKUN.indexOf(h) !== -1; }
+
   function tampilNama(nama) {
-    $('akunNama').innerHTML = ''; const t = document.createTextNode('Masuk sebagai '), b = document.createElement('b'); b.textContent = nama;
-    $('akunNama').append(t, b); $('akunSet').textContent = nama;
+    $('akunNama').innerHTML = ''; const b = document.createElement('b'); b.textContent = nama;
+    $('akunNama').append(document.createTextNode('Masuk sebagai '), b); $('akunSet').textContent = nama;
+  }
+  function simpanSesi(u, h, ingat) {
+    const data = JSON.stringify({ u, h });
+    try { localStorage.removeItem(KEY); sessionStorage.removeItem(KEY); (ingat ? localStorage : sessionStorage).setItem(KEY, data); } catch (e) {}
   }
   function masuk(nama) { $('login').hidden = true; tampilNama(nama); }
+  function bukaLogin(pesan) { $('login').hidden = false; $('lErr').textContent = pesan || ''; setTimeout(() => $('lUser').focus(), 50); }
+
+  // sesi tersimpan: langsung masuk, lalu cek diam-diam ke server
   const sesi = baca();
-  if (sesi && AKUN.indexOf(sesi.h) !== -1) masuk(sesi.u);
-  else { $('login').hidden = false; setTimeout(() => $('lUser').focus(), 50); }
+  if (sesi && sesi.u && sesi.h && (cekLokal(sesi.u, sesi.h) || adaServer)) {
+    masuk(sesi.u);
+    if (adaServer) api('cek', { u: sesi.u, h: sesi.h }).then(r => {
+      if (r && r.cocok === false) { try { localStorage.removeItem(KEY); sessionStorage.removeItem(KEY); } catch (e) {} bukaLogin('Password akun ini sudah diganti. Silakan masuk lagi.'); }
+      else ls.set(KENAL + sesi.u.toLowerCase(), sesi.h);
+    }).catch(() => {});
+  } else bukaLogin('');
+
   $('lShow').addEventListener('click', () => { const p = $('lPass'); p.type = p.type === 'password' ? 'text' : 'password'; $('lShow').textContent = p.type === 'password' ? 'Lihat' : 'Tutup'; });
-  $('lForm').addEventListener('submit', e => {
+  $('lForm').addEventListener('submit', async e => {
     e.preventDefault();
-    const u = $('lUser').value.trim(), p = $('lPass').value, h = sha256('surat-bmp|' + u.toLowerCase() + '|' + p);
-    if (AKUN.indexOf(h) === -1) { $('lErr').textContent = 'Username atau password salah.'; $('lPass').value = ''; $('lPass').focus(); return; }
-    const data = JSON.stringify({ u: u, h: h });
-    try { localStorage.removeItem(KEY); sessionStorage.removeItem(KEY); ($('lIngat').checked ? localStorage : sessionStorage).setItem(KEY, data); } catch (err) {}
-    $('lErr').textContent = ''; $('lPass').value = ''; masuk(u);
+    const u = $('lUser').value.trim(), h = hashOf(u, $('lPass').value);
+    $('lBtn').disabled = true; $('lBtn').textContent = 'Memeriksa…'; $('lErr').textContent = '';
+    try {
+      let ok;
+      try { ok = (await api('login', { u, h })).cocok === true; if (ok) ls.set(KENAL + u.toLowerCase(), h); }
+      catch (err) { if (!err.jaringan) throw err; ok = cekLokal(u, h); }
+      if (!ok) { $('lErr').textContent = 'Username atau password salah.'; $('lPass').value = ''; $('lPass').focus(); return; }
+      simpanSesi(u, h, $('lIngat').checked); $('lPass').value = ''; masuk(u);
+    } catch (err) { $('lErr').textContent = err.message || String(err); }
+    finally { $('lBtn').disabled = false; $('lBtn').textContent = 'Masuk'; }
   });
   $('lKeluar').addEventListener('click', () => { try { localStorage.removeItem(KEY); sessionStorage.removeItem(KEY); } catch (e) {} location.reload(); });
+
+  // ganti password
+  const gp = (t, cls) => { $('gpMsg').textContent = t; $('gpMsg').className = 'gpMsg' + (cls ? ' ' + cls : ''); };
+  $('gpBuka').addEventListener('click', () => { $('gpForm').hidden = false; gp(''); $('gpLama').focus(); });
+  $('gpBatal').addEventListener('click', () => { $('gpForm').reset(); $('gpForm').hidden = true; gp(''); });
+  $('gpForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const s = baca(); if (!s) { location.reload(); return; }
+    const lama = $('gpLama').value, baru = $('gpBaru').value, ulang = $('gpUlang').value;
+    if (baru.length < 6) { gp('Password baru minimal 6 karakter.', 'e'); return; }
+    if (baru !== ulang) { gp('Ulangi password baru tidak sama.', 'e'); return; }
+    if (baru === lama) { gp('Password baru harus berbeda dari password lama.', 'e'); return; }
+    if (!adaServer) { gp('Server password belum diatur, jadi password belum bisa diganti.', 'e'); return; }
+    const hLama = hashOf(s.u, lama), hBaru = hashOf(s.u, baru);
+    $('gpSimpan').disabled = true; gp('Menyimpan…');
+    try {
+      await api('ganti', { u: s.u, h: hLama, h2: hBaru });
+      ls.set(KENAL + s.u.toLowerCase(), hBaru);
+      simpanSesi(s.u, hBaru, !!localStorage.getItem(KEY));
+      $('gpForm').reset(); gp('Password berhasil diganti. Pakai password baru di semua perangkat.', 'ok');
+    } catch (err) { gp(err.jaringan ? 'Tidak bisa terhubung ke server. Coba lagi saat ada internet.' : (err.message || String(err)), 'e'); }
+    finally { $('gpSimpan').disabled = false; }
+  });
 })();
 </script>
 </body>

@@ -238,7 +238,8 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
   .mbar .v{flex:1;min-width:0;line-height:1.1}
   .mbar .v small{display:block;font-size:11px;color:var(--mut);font-weight:700}
   .mbar .v b{font-size:20px;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
-  .mbar .btn{min-height:42px;padding:0 12px;font-size:13px}
+  .mbar .btn{min-height:42px;padding:0 10px;font-size:13px}
+  .mbar .v b{font-size:18px}
   #v-form{padding-bottom:84px}
   #v-form:not(.on)~.mbar,.view:not(#v-form).on~.mbar{display:none}
   /* riwayat jadi kartu */
@@ -367,6 +368,7 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
               <label class="full">Jabatan<input id="jabatan"></label>
               <label>Nama<input id="nama"></label>
               <label class="w">Pangkat / Korps / NRP<input id="pangkat"></label>
+              <label class="chk w"><input type="checkbox" id="ttd"> Pakai tanda tangan (gambar TTD di surat, lampiran &amp; PDF)</label>
               <label class="chk w"><input type="checkbox" id="hitam"> Cetak semua teks hitam (template asli memakai merah untuk kolom isian)</label>
             </div>
           </div>
@@ -385,6 +387,7 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
           <div class="acts">
             <button type="button" class="btn p" id="bSurat">Unduh Surat (.docx)</button>
             <button type="button" class="btn p" id="bLamp">Unduh Lampiran (.xlsx)</button>
+            <button type="button" class="btn p" id="bPdf">Unduh PDF (surat + lampiran)</button>
             <button type="button" class="btn g" id="bDrive" hidden>Simpan keduanya ke Drive</button>
           </div>
           <div class="msg" id="msg" role="status"></div>
@@ -393,7 +396,7 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
       </div>
     </section>
 
-    <div class="mbar" id="mbar"><div class="v"><small>Pengajuan</small><b><span id="mL">0</span> L</b></div><button type="button" class="btn p" id="mSurat">Surat</button><button type="button" class="btn p" id="mLamp">Lampiran</button></div>
+    <div class="mbar" id="mbar"><div class="v"><small>Pengajuan</small><b><span id="mL">0</span> L</b></div><button type="button" class="btn p" id="mSurat">Surat</button><button type="button" class="btn p" id="mLamp">Lampiran</button><button type="button" class="btn p" id="mPdf">PDF</button></div>
 
     <!-- ============ RIWAYAT ============ -->
     <section class="view" id="v-hist">
@@ -517,6 +520,12 @@ async function buatSurat(JSZip, tplB64, d) {
   };
   xml = xml.replace(/\{\{(\w+)\}\}/g, (m,k) => k in map ? esc(map[k]) : m);
   if (d.hitam) xml = xml.replace(/w:color w:val="ff0000"/gi, 'w:color w:val="000000"');
+  if (d.ttd === false) {
+    // hapus gambar tanda tangan (image1.png); nama & pangkat tetap
+    const rels = await zip.file('word/_rels/document.xml.rels').async('string');
+    const m = rels.match(/Id="([^"]+)"[^>]*Target="media\/image1\.png"/);
+    if (m) xml = xml.replace(/<w:drawing>[\s\S]*?<\/w:drawing>/g, b => b.indexOf('r:embed="' + m[1] + '"') !== -1 ? '' : b);
+  }
   zip.file('word/document.xml', xml);
   return zip.generateAsync({type: d.outType || 'blob', compression: 'DEFLATE',
     mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
@@ -614,6 +623,7 @@ async function buatLampiran(JSZip, tplB64, d) {
   const dp = 'xl/drawings/drawing1.xml';
   let dr = await zip.file(dp).async('string');
   dr = dr.replace(/<xdr:row>(\d+)<\/xdr:row>/g, (m, r) => +r >= shiftFrom - 1 ? `<xdr:row>${+r + delta}</xdr:row>` : m);
+  if (d.ttd === false) dr = dr.replace(/<xdr:(oneCellAnchor|twoCellAnchor|absoluteAnchor)>[\s\S]*?<\/xdr:\1>/g, b => b.indexOf('<xdr:pic>') !== -1 ? '' : b);
   zip.file(dp, dr);
 
   if (d.hitam) {
@@ -625,6 +635,234 @@ async function buatLampiran(JSZip, tplB64, d) {
 
   return zip.generateAsync({type: d.outType || 'blob', compression: 'DEFLATE',
     mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+
+// ===== Pembuat PDF mini (tanpa library) =====
+// Huruf: Helvetica / Helvetica-Bold (setara Arial), WinAnsi. Gambar: JPEG.
+
+const PDF_W = {R:[278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556, 333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584, 0, 556, 0, 222, 556, 333, 1000, 556, 556, 333, 1000, 667, 333, 1000, 0, 611, 0, 0, 222, 222, 333, 333, 350, 556, 1000, 333, 1000, 500, 333, 944, 0, 500, 667, 278, 333, 556, 556, 556, 556, 260, 556, 333, 737, 370, 556, 584, 333, 737, 552, 400, 549, 333, 333, 333, 576, 537, 333, 333, 333, 365, 556, 834, 834, 834, 611, 667, 667, 667, 667, 667, 667, 1000, 722, 667, 667, 667, 667, 278, 278, 278, 278, 722, 722, 778, 778, 778, 778, 778, 584, 778, 722, 722, 722, 722, 667, 667, 611, 556, 556, 556, 556, 556, 556, 889, 500, 556, 556, 556, 556, 278, 278, 278, 278, 556, 556, 556, 556, 556, 556, 556, 549, 611, 556, 556, 556, 556, 500, 556, 500],B:[278, 333, 474, 556, 556, 889, 722, 238, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 333, 333, 584, 584, 584, 611, 975, 722, 722, 722, 722, 667, 611, 778, 722, 278, 556, 722, 611, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 333, 278, 333, 584, 556, 333, 556, 611, 556, 611, 556, 333, 611, 611, 278, 278, 556, 278, 889, 611, 611, 611, 611, 389, 556, 333, 611, 556, 778, 556, 556, 500, 389, 280, 389, 584, 0, 556, 0, 278, 556, 500, 1000, 556, 556, 333, 1000, 667, 333, 1000, 0, 611, 0, 0, 278, 278, 500, 500, 350, 556, 1000, 333, 1000, 556, 333, 944, 0, 500, 667, 278, 333, 556, 556, 556, 556, 280, 556, 333, 737, 370, 556, 584, 333, 737, 552, 400, 549, 333, 333, 333, 576, 556, 333, 333, 333, 365, 556, 834, 834, 834, 611, 722, 722, 722, 722, 722, 722, 1000, 722, 667, 667, 667, 667, 278, 278, 278, 278, 722, 722, 778, 778, 778, 778, 778, 584, 778, 722, 722, 722, 722, 667, 667, 611, 556, 556, 556, 556, 556, 556, 889, 556, 556, 556, 556, 556, 278, 278, 278, 278, 611, 611, 611, 611, 611, 611, 611, 549, 611, 611, 611, 611, 611, 556, 611, 556]};
+const PDF_U2W = {"8364": 128, "8218": 130, "402": 131, "8222": 132, "8230": 133, "8224": 134, "8225": 135, "710": 136, "8240": 137, "352": 138, "8249": 139, "338": 140, "381": 142, "8216": 145, "8217": 146, "8220": 147, "8221": 148, "8226": 149, "8211": 150, "8212": 151, "732": 152, "8482": 153, "353": 154, "8250": 155, "339": 156, "382": 158, "376": 159};
+function pdfCode(ch) { const c = ch.charCodeAt(0); if (c < 128 || (c >= 160 && c < 256)) return c; return PDF_U2W[c] || 63; }
+function pdfTextW(s, size, bold) { const t = bold ? PDF_W.B : PDF_W.R; let w = 0; for (const ch of String(s)) { const c = pdfCode(ch); w += (c >= 32 ? t[c - 32] : 0) || 0; } return w * size / 1000; }
+function pdfStr(s) { let o = ''; for (const ch of String(s)) { const c = pdfCode(ch); if (c === 40 || c === 41 || c === 92) o += '\\' + String.fromCharCode(c); else if (c < 32 || c > 126) o += '\\' + c.toString(8).padStart(3, '0'); else o += String.fromCharCode(c); } return '(' + o + ')'; }
+
+class PdfDoc {
+  constructor(w, h) { this.W = w; this.H = h; this.pages = []; this.images = []; }
+  page() { const p = { ops: [] }; this.pages.push(p); this.cur = p; return this; }
+  op(s) { this.cur.ops.push(s); return this; }
+  // y = jarak dari atas halaman ke garis dasar huruf
+  text(s, x, y, o = {}) {
+    const size = o.size || 12, bold = !!o.bold, col = o.color || [0, 0, 0];
+    let xx = x; const w = pdfTextW(s, size, bold);
+    if (o.align === 'right') xx = x - w; else if (o.align === 'center') xx = x - w / 2;
+    this.op(`BT /${bold ? 'F2' : 'F1'} ${size} Tf ${col.map(v => v.toFixed(3)).join(' ')} rg ${xx.toFixed(2)} ${(this.H - y).toFixed(2)} Td ${pdfStr(s)} Tj ET`);
+    return w;
+  }
+  line(x1, y1, x2, y2, lw = 0.75) { return this.op(`${lw} w 0 0 0 RG ${x1.toFixed(2)} ${(this.H - y1).toFixed(2)} m ${x2.toFixed(2)} ${(this.H - y2).toFixed(2)} l S`); }
+  image(img, x, y, w, h) { let i = this.images.indexOf(img); if (i < 0) { this.images.push(img); i = this.images.length - 1; } return this.op(`q ${w.toFixed(2)} 0 0 ${h.toFixed(2)} ${x.toFixed(2)} ${(this.H - y - h).toFixed(2)} cm /Im${i} Do Q`); }
+  bytes() {
+    const enc = s => { const a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i) & 255; return a; };
+    const parts = [], offs = []; let len = 0;
+    const push = b => { parts.push(b); len += b.length; };
+    const obj = (n, body) => { offs[n] = len; push(enc(`${n} 0 obj\n`)); for (const b of [].concat(body)) push(typeof b === 'string' ? enc(b) : b); push(enc('\nendobj\n')); };
+    push(enc('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n'));
+    const nImg = this.images.length, nPg = this.pages.length;
+    const F1 = 3, F2 = 4, IMG0 = 5, PG0 = IMG0 + nImg;
+    const kids = this.pages.map((_, i) => `${PG0 + i * 2} 0 R`).join(' ');
+    obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+    obj(2, `<< /Type /Pages /Kids [${kids}] /Count ${nPg} >>`);
+    obj(F1, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
+    obj(F2, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+    this.images.forEach((im, i) => obj(IMG0 + i, [`<< /Type /XObject /Subtype /Image /Width ${im.w} /Height ${im.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${im.bytes.length} >>\nstream\n`, im.bytes, '\nendstream']));
+    const xo = this.images.map((_, i) => `/Im${i} ${IMG0 + i} 0 R`).join(' ');
+    this.pages.forEach((p, i) => {
+      const content = p.ops.join('\n');
+      obj(PG0 + i * 2, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${this.W} ${this.H}] /Resources << /Font << /F1 ${F1} 0 R /F2 ${F2} 0 R >> /XObject << ${xo} >> >> /Contents ${PG0 + i * 2 + 1} 0 R >>`);
+      obj(PG0 + i * 2 + 1, [`<< /Length ${content.length} >>\nstream\n`, content, '\nendstream']);
+    });
+    const n = PG0 + nPg * 2, xref = len;
+    let x = `xref\n0 ${n}\n0000000000 65535 f \n`;
+    for (let i = 1; i < n; i++) x += String(offs[i]).padStart(10, '0') + ' 00000 n \n';
+    push(enc(x + `trailer\n<< /Size ${n} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`));
+    const out = new Uint8Array(len); let o = 0; for (const b of parts) { out.set(b, o); o += b.length; } return out;
+  }
+}
+
+// Paragraf rata kiri-kanan dengan potongan berwarna. segs: [[teks, merah?], ...]
+function pdfParagraph(doc, segs, x, y, maxW, o) {
+  const size = o.size, lh = o.lh, red = o.red, black = [0, 0, 0];
+  const toks = [];
+  segs.forEach(([t, isRed]) => String(t).split(/( +)/).forEach(p => { if (p) toks.push({ t: p, sp: /^ +$/.test(p), red: isRed, w: pdfTextW(p, size) }); }));
+  const lines = []; let cur = [], w = 0;
+  toks.forEach(tk => {
+    if (!tk.sp && w + tk.w > maxW + 0.5 && cur.some(c => !c.sp)) {
+      while (cur.length && cur[cur.length - 1].sp) cur.pop();
+      lines.push(cur); cur = []; w = 0;
+    }
+    if (tk.sp && !cur.length && lines.length) return;
+    cur.push(tk); w += tk.w;
+  });
+  while (cur.length && cur[cur.length - 1].sp) cur.pop();
+  if (cur.length) lines.push(cur);
+  lines.forEach((ln, li) => {
+    const lw = ln.reduce((a, t) => a + t.w, 0), gaps = ln.filter(t => t.sp);
+    const gw = gaps.reduce((a, t) => a + t.w, 0);
+    const k = (li < lines.length - 1 && gw > 0) ? (maxW - lw + gw) / gw : 1;
+    let xx = x;
+    ln.forEach(t => { if (t.sp) xx += t.w * k; else { doc.text(t.t, xx, y + li * lh, { size, color: t.red ? red : black }); xx += t.w; } });
+  });
+  return lines.length;
+}
+
+// ===== Tata letak PDF: meniru template surat & lampiran (ukuran Letter 612 x 792 pt) =====
+const PDF_RED = [1, 0, 0], PDF_BLUE = [0, 0, 1], PDF_BLACK = [0, 0, 0];
+const BL = (top, size) => top + 0.793 * size; // posisi atas -> garis dasar
+const fmtKoma = n => Math.round(Number(n) || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+const BLN3 = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const tglExcel = iso => { if (!iso) return ''; const t = parseISO(iso); return t.d + '-' + BLN3[t.m - 1] + '-' + String(t.y).slice(-2); };
+
+function pdfHalamanSurat(doc, d, sig) {
+  const red = d.hitam ? PDF_BLACK : PDF_RED, S = 12, lh = 13.8;
+  const T = (s, x, top, o = {}) => doc.text(s, x, BL(top, o.size || S), Object.assign({ size: S }, o));
+  doc.page();
+  // kop
+  T('DINAS LOGISTIK LANUD HUSEIN S', 65, 50.9, { size: 11 });
+  T('SEKSI BMP', 150, 63.5, { size: 11, align: 'center' });
+  doc.line(65.5, 75.4, 249.5, 75.4);
+  T('Bandung, ' + tglIndo(d.tanggal), 553.4, 76.3, { align: 'right', color: red });
+  // identitas surat
+  T('Nomor', 65, 117.7); T(': ', 137, 117.7); T(d.nomor, 143.7, 117.7, { color: red });
+  T('Klasifikasi', 65, 131.5); T(': Biasa', 137, 131.5);
+  T('Lampiran', 65, 145.3); T(': 1 ( Satu )', 137, 145.3);
+  T('Perihal', 65, 159.1); T(': ', 137, 159.1); T(d.perihal, 143.7, 159.1, { color: red });
+  doc.line(142.2, 173.8, Math.max(269.4, 143.7 + pdfTextW(d.perihal, S) + 2), 173.8);
+  // tujuan
+  T('Kepada', 416, 172.9);
+  T('Yth.', 380, 203.5); T(d.kepada, 416, 203.5, { color: red });
+  T('di', 416, 234.1);
+  T(d.tempat, 416, 263.7);
+  // isi
+  const h = hitung(d), X = 65, W = 557.9 - 65;
+  let top = 305.1;
+  let n = pdfParagraph(doc, [['1.     Program Kerja Triwulan ', 0], [d.triwulan + ' Tahun ' + d.tahun, 1], [' Seksi BMP Lanud Husein Sastranegara tentang pelaksanaan pengisian bahan bakar pesawat.', 0]], X, BL(top, S), W, { size: S, lh, red });
+  top += n * lh + lh;
+  n = pdfParagraph(doc, [['2.    Sehubungan dengan hal tersebut diatas diajukan kebutuhan BBM ', 0], ['jenis ' + d.jenis, 1], ['  ', 0], ['sebanyak ' + fmtTitik(h.pengajuan) + ' Liter', 1], [' dalam rangka mendukung kegiatan operasi penerbangan, latihan, pemeliharaan dan kunjungan VVIP/VIP dan mendukung penerbangan di Lanud Husein Sastranegara.', 0]], X, BL(top, S), W, { size: S, lh, red });
+  top += n * lh + lh;
+  T('3.      Demikian mohon dimaklumi.', 65, top);
+  // penandatangan (posisi mengikuti paragraf 3, seperti di Word)
+  const p3 = top, cx = 456.45;
+  if (d.ttd !== false && sig) doc.image(sig, 384.4, p3 + 41.5, 203.2, 139.6);
+  T(d.jabatan, cx, p3 + 69, { align: 'center' });
+  T(d.nama, cx, p3 + 151.8, { align: 'center' });
+  T(d.pangkat, cx, p3 + 165.6, { align: 'center' });
+}
+
+function pdfHalamanLampiran(doc, d, sig) {
+  const red = d.hitam ? PDF_BLACK : PDF_RED, h = hitung(d);
+  const misi = d.misi.length ? d.misi : [{}];
+  const RH = 27.75, n = misi.length, delta = (n - 6) * RH;
+  // perkiraan bawah konten; perkecil seluruh halaman bila tidak muat (seperti "fit to page")
+  const bawah = 685.2 + delta, batas = 792 - 26;
+  const k = bawah > batas ? batas / bawah : 1;
+  doc.page();
+  if (k < 1) doc.op(`q ${k.toFixed(4)} 0 0 ${k.toFixed(4)} 0 ${(792 * (1 - k)).toFixed(2)} cm`);
+  const T = (s, x, top, size, o = {}) => doc.text(s, x, BL(top, size), Object.assign({ size }, o));
+  const L = (x1, y1, x2, y2, w = 0.71) => doc.line(x1, y1, x2, y2, w);
+  // kop & judul
+  T('DINAS LOGISTIK LANUD HUSEIN S', 44.4, 25.2, 10.4);
+  T('SEKSI BMP', 130.7, 39.4, 10.4, { align: 'center' });
+  L(41.8, 50.4, 207.8, 50.4, 0.7);
+  const judul = 'RENCANA KEBUTUHAN ' + String(d.jenis || '').toUpperCase() + ' ';
+  const jw = T(judul, 303.9, 67.9, 10.4, { bold: true, align: 'center' });
+  L(303.9 - jw / 2, 77.3, 303.9 + jw / 2, 77.3, 0.59);
+  T('Lanud            : ' + d.lanud, 34.9, 110.0, 11.4);
+  const dw = T('Dasar Surat   : ', 35.0, 124.5, 11.4);
+  T(String(d.nomor || '').replace(/\s+/g, ''), 35.0 + dw, 124.5, 11.4, { color: red });
+  // kolom tabel
+  const C = [33.9, 55.8, 227.5, 274.9, 324.6, 380.3, 433.8, 573.9];
+  const mid = (a, b) => (C[a] + C[b]) / 2;
+  const S = 9.5, H = 10.4;
+  // kepala tabel
+  T('NO', mid(0, 1), 174.7, H, { align: 'center' });
+  T('MISI', mid(1, 2), 174.7, H, { align: 'center' });
+  T('NO REG', mid(2, 3), 174.7, H, { align: 'center' });
+  T('TANGGA', mid(3, 4), 169.0, H, { align: 'center' }); T('L', mid(3, 4), 180.7, H, { align: 'center' });
+  T('RENBUT', mid(4, 6), 167.6, H, { align: 'center' });
+  T('KETERANGAN', mid(6, 7), 168.0, H, { align: 'center' });
+  T('QTY JT', mid(4, 5), 181.9, H, { align: 'center' });
+  T('QTY HAR', mid(5, 6), 181.9, H, { align: 'center' });
+  ['1', '2', '3', '4', '5', '6', '7'].forEach((t, i) => T(t, [mid(0, 1), mid(1, 2), mid(2, 3), mid(3, 4), mid(4, 5), mid(5, 6), mid(6, 7)][i], 195.7, H, { align: 'center' }));
+  // stok
+  const kanan = (s, col, top, o) => T(s, C[col] - 3.6, top, S, Object.assign({ align: 'right' }, o));
+  T('Stock akhir tanggal ' + tglIndo(d.tglStock), 56.7, 215.0, S);
+  kanan(fmtKoma(d.stockDrum), 5, 215.0, { color: red });
+  T(d.ketStock || '', 437.4, 215.0, S);
+  T('Stock DPPU', 56.7, 239.2, S);
+  kanan(fmtKoma(d.stockDppu), 5, 239.2, { color: red });
+  // baris misi
+  const top0 = 279.7;
+  misi.forEach((m, i) => {
+    const y = top0 + i * RH + 9.7;
+    T(String(i + 1), mid(0, 1), y, S, { align: 'center' });
+    T(m.misi || '', 56.7, y, S, { color: red });
+    T(m.noReg || '', mid(2, 3), y, S, { align: 'center', color: red });
+    T(tglExcel(m.tanggal), mid(3, 4), y, S, { align: 'center', color: red });
+    kanan(fmtKoma(num(m.qtyJt)), 5, y, { color: red });
+    kanan(num(m.qtyHar) ? fmtKoma(num(m.qtyHar)) : '-', 6, y);
+    T(m.ket || '', 437.4, y, S, { color: red });
+  });
+  // jumlah & rencana
+  const tTot = 446.9 + delta;
+  kanan(fmtKoma(h.total), 5, tTot + 7.3, { color: d.hitam ? PDF_BLACK : PDF_BLUE });
+  kanan(h.totalHar ? fmtKoma(h.totalHar) : '-', 6, tTot + 7.3);
+  T('Rencana Kebutuhan', 56.7, 478.4 + delta, S);
+  T(fmtKoma(h.kebutuhan), mid(4, 6), 478.4 + delta, S, { align: 'center', color: red });
+  T('Rencana Pengajuan', 56.7, 502.6 + delta, S);
+  T(fmtKoma(h.pengajuan), mid(4, 6), 502.6 + delta, S, { align: 'center', color: red });
+  // garis tabel
+  const yEnd = 518.9 + delta, yTot = 470.5 + delta;
+  L(C[0] - 0.3, 165.1, C[7] + 0.3, 165.1);
+  [0, 1, 2, 3, 4, 6, 7].forEach(i => L(C[i], 164.7, C[i], yEnd));
+  L(C[4] - 0.3, 179.3, C[7] + 0.3, 179.3);
+  L(C[5], 179.3, C[5], yTot);
+  const hl = [193.6, 207.1, 231.3, 255.5, 279.7];
+  for (let i = 1; i <= n; i++) hl.push(top0 + i * RH);
+  hl.forEach(y => L(C[0] - 0.3, y, C[7] + 0.3, y));
+  L(C[0] - 0.3, tTot - 0.1, C[7] + 0.3, tTot - 0.1, 0.48); L(C[0] - 0.3, tTot, C[7] + 0.3, tTot, 0.48);
+  [yTot, 494.7 + delta, yEnd].forEach(y => L(C[0] - 0.3, y, C[7] + 0.3, y));
+  // tanggal & penandatangan
+  const cx = mid(5, 7);
+  if (d.ttd !== false && sig) doc.image(sig, 396.8, 554.1 + delta, 200.9, 131.1);
+  T((d.kota || '') + ',  ' + tglIndo(d.tanggal), cx, 546.9 + delta, S, { align: 'center', color: red });
+  T(d.jabatan, cx, 583.1 + delta, S, { align: 'center' });
+  T(d.nama, cx, 661.6 + delta, S, { align: 'center', color: red });
+  T(d.pangkat, cx, 674.0 + delta, S, { align: 'center', color: red });
+  if (k < 1) doc.op('Q');
+}
+
+// Tanda tangan dari template .docx -> JPEG (latar putih) untuk PDF. Hanya di browser.
+async function ambilTtd(JSZip, tplB64) {
+  try {
+    const zip = await JSZip.loadAsync(tplB64, { base64: true });
+    const f = zip.file('word/media/image1.png'); if (!f) return null;
+    const blob = new Blob([await f.async('uint8array')], { type: 'image/png' });
+    const bmp = await createImageBitmap(blob);
+    const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0);
+    const px = g.getImageData(0, 0, c.width, c.height), a = px.data;
+    for (let i = 0; i < a.length; i += 4) if (a[i] > 225 && a[i + 1] > 225 && a[i + 2] > 225) { a[i] = a[i + 1] = a[i + 2] = 255; }
+    g.putImageData(px, 0, 0);
+    const b64 = c.toDataURL('image/jpeg', 0.92).split(',')[1];
+    const bin = atob(b64), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return { w: c.width, h: c.height, bytes };
+  } catch (e) { return null; }
+}
+
+async function buatPdf(JSZip, tplSurat, d, sig) {
+  const doc = new PdfDoc(612, 792);
+  pdfHalamanSurat(doc, d, sig);
+  pdfHalamanLampiran(doc, d, sig);
+  return new Blob([doc.bytes()], { type: 'application/pdf' });
 }
 
 // (untuk pengujian di Node)
@@ -684,6 +922,7 @@ function autoFill() {
 function paintFields() {
   FIELDS.forEach(f => { if ($(f) !== document.activeElement) $(f).value = st[f] ?? ''; });
   $('hitam').checked = !!st.hitam;
+  $('ttd').checked = st.ttd !== false;
 }
 function rowHtml(r, i) {
   const v = k => escH(r[k] ?? '');
@@ -733,6 +972,7 @@ FIELDS.forEach(f => $(f).addEventListener('input', () => {
   st[f] = val; refresh();
 }));
 $('hitam').addEventListener('change', () => { st.hitam = $('hitam').checked; save(); });
+$('ttd').addEventListener('change', () => { st.ttd = $('ttd').checked; save(); });
 $('rows').addEventListener('input', e => {
   const k = e.target.dataset.k; if (!k) return;
   st.misi[+e.target.closest('tr').dataset.i][k] = e.target.value; paintSummary(); save();
@@ -756,7 +996,7 @@ $('clear').addEventListener('click', () => {
 
 // ---------- membuat file ----------
 let TPL = null;
-const tombol = ['bSurat','bLamp','bDrive'];
+const tombol = ['bSurat','bLamp','bPdf','bDrive'];
 function namaFile(ext) {
   const no = st.fileNo ? st.fileNo + '.' : '';
   return (no + 'Surat pengajuan ' + (st.jenis || '').toLowerCase() + ' Tanggal ' + tglIndo(st.tanggal) + ' .' + ext).replace(/[\\/:*?"<>|]/g, '-');
@@ -796,6 +1036,18 @@ async function unduhSatu(btn, fn, ext) {
 $('bSurat').addEventListener('click', () => unduhSatu($('bSurat'), buatSurat, 'docx'));
 $('bLamp').addEventListener('click', () => unduhSatu($('bLamp'), buatLampiran, 'xlsx'));
 $('mSurat').addEventListener('click', () => $('bSurat').click());
+$('mPdf').addEventListener('click', () => $('bPdf').click());
+let TTD_JPG;
+$('bPdf').addEventListener('click', async () => {
+  if (!cek()) return;
+  const btn = $('bPdf'); btn.disabled = true; msg('Menyiapkan PDF…');
+  try {
+    if (TTD_JPG === undefined) TTD_JPG = await ambilTtd(JSZip, TPL.surat);
+    const blob = await buatPdf(JSZip, TPL.surat, dataBersih(), TTD_JPG);
+    unduh(blob, namaFile('pdf')); msg('Terunduh: ' + namaFile('pdf')); catat();
+  } catch (e) { msg('Gagal membuat PDF: ' + (e && e.message || e), true); }
+  finally { btn.disabled = false; }
+});
 $('mLamp').addEventListener('click', () => $('bLamp').click());
 $('bDrive').addEventListener('click', async () => {
   if (!cek()) return;
